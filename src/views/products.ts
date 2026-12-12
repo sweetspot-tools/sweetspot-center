@@ -66,9 +66,12 @@ function card(p: ProductView, h: ProductHandlers): HTMLElement {
 
 function row(p: ProductView, h: ProductHandlers): HTMLElement {
   const r = el("div", "row");
+  const thumb = el("img", "thumb");
+  thumb.src = p.image;
+  thumb.alt = "";
   const info = el("div", "info");
   info.append(el("div", "name", p.name), el("div", "ver", `${versionLine(p)} · ${p.description}`));
-  r.append(info, badge(p.status));
+  r.append(thumb, info, badge(p.status));
   const b = actionButton(p, h);
   r.append(b ?? el("span"));
   return r;

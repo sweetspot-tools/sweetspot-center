@@ -57,6 +57,13 @@ describe("renderProducts", () => {
     expect(root.querySelectorAll(".card").length).toBe(0);
   });
 
+  test("list rows show the product image as a thumbnail", () => {
+    renderProducts(root, [p({})], "list", handlers());
+    const img = root.querySelector(".row img.thumb");
+    expect(img?.getAttribute("src")).toBe("https://x/i.png");
+    expect(root.querySelector(".row")?.firstElementChild).toBe(img);
+  });
+
   test("an available update shows installed and new version", () => {
     renderProducts(root, [p({ status: "updateAvailable", installedVersion: "1.2.0" })], "cards", handlers());
     expect(root.textContent).toContain("1.2.0 → 1.3.0");
