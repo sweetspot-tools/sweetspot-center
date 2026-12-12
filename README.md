@@ -2,7 +2,7 @@
 
 A desktop app that installs and updates the [Sweetspot Tools](https://github.com/sweetspot-tools) products from their GitHub releases, with the news and the website in the same window. It also updates itself.
 
-> **Early development.** No release has been published yet, and the products are still being given their first releases.
+> Version 1.0.0. The products are still being given their first releases, so for now the list shows them as coming soon. The Windows and macOS builds are not code-signed: Windows shows a SmartScreen warning and macOS asks you to allow the app in System Settings.
 
 ## What it does
 

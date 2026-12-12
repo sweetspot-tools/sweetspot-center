@@ -1,6 +1,6 @@
 [package]
 name = "sweetspot-center"
-version = "0.1.0"
+version = "1.0.0"
 description = "Installer and updater for the sweetspot-tools products"
 authors = ["sweetspot-tools"]
 license = "AGPL-3.0-only"
