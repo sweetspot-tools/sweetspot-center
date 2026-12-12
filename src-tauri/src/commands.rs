@@ -97,10 +97,14 @@ pub fn install_core(
             .ok_or_else(|| format!("{} has no {} build for this system", product.name, format_name(*f)))?;
         picked.push(asset);
     }
+    let total: u64 = picked.iter().map(|a| a.size).sum();
+    let mut offset = 0u64;
     for asset in picked {
         let dest = crate::paths::plugin_dir(platform, asset.format, home);
-        crate::installer::install_asset(asset, dl, &dest, &|done, total| on_progress(&product.id, done, total))
+        let base = offset;
+        crate::installer::install_asset(asset, dl, &dest, &|done, _| on_progress(&product.id, base + done.min(asset.size), total))
             .map_err(|e| e.to_string())?;
+        offset += asset.size;
     }
 
     let mut manifest = InstalledManifest::read(manifest_path);
@@ -128,6 +132,17 @@ pub fn plugin_folders(platform: Platform, home: &Path) -> Vec<FolderEntry> {
         .into_iter()
         .map(|format| FolderEntry { format, path: crate::paths::plugin_dir(platform, format, home).display().to_string() })
         .collect()
+}
+
+/// Serializes installs: two at once would race on the plugin folders and the manifest.
+#[derive(Default)]
+pub struct InstallLock(std::sync::Mutex<()>);
+
+impl InstallLock {
+    pub fn run<T>(&self, f: impl FnOnce() -> T) -> T {
+        let _guard = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        f()
+    }
 }
 
 pub fn run_updates(ids: &[String], update: impl Fn(&str) -> Result<(), String>) -> Vec<UpdateReportEntry> {
@@ -212,7 +227,7 @@ pub mod tauri_commands {
         tauri::async_runtime::spawn_blocking(move || {
             let env = env(&app)?;
             let (catalog, _) = load(&env)?;
-            do_install(&app, &env, &catalog, &id, &formats)
+            app.state::<InstallLock>().run(|| do_install(&app, &env, &catalog, &id, &formats))
         })
         .await
         .map_err(|e| e.to_string())?
@@ -231,9 +246,11 @@ pub mod tauri_commands {
                 .filter_map(|v| manifest.get(&v.id).map(|i| (v.id, i.formats.clone())))
                 .collect();
             let ids: Vec<String> = pending.iter().map(|(id, _)| id.clone()).collect();
-            Ok(run_updates(&ids, |id| {
-                let formats = pending.iter().find(|(p, _)| p == id).map(|(_, f)| f.clone()).unwrap_or_default();
-                do_install(&app, &env, &catalog, id, &formats)
+            Ok(app.state::<InstallLock>().run(|| {
+                run_updates(&ids, |id| {
+                    let formats = pending.iter().find(|(p, _)| p == id).map(|(_, f)| f.clone()).unwrap_or_default();
+                    do_install(&app, &env, &catalog, id, &formats)
+                })
             }))
         })
         .await
@@ -258,8 +275,11 @@ mod tests {
 
     struct ByUrl(Vec<(String, Vec<u8>)>);
     impl Downloader for ByUrl {
-        fn fetch(&self, url: &str, _p: &dyn Fn(u64, u64)) -> Result<Vec<u8>, InstallError> {
-            self.0.iter().find(|(u, _)| u == url).map(|(_, b)| b.clone()).ok_or(InstallError::Download("404".into()))
+        fn fetch(&self, url: &str, p: &dyn Fn(u64, u64)) -> Result<Vec<u8>, InstallError> {
+            let bytes = self.0.iter().find(|(u, _)| u == url).map(|(_, b)| b.clone()).ok_or(InstallError::Download("404".into()))?;
+            p(bytes.len() as u64 / 2, bytes.len() as u64);
+            p(bytes.len() as u64, bytes.len() as u64);
+            Ok(bytes)
         }
     }
 
@@ -324,6 +344,50 @@ mod tests {
         let m = InstalledManifest::read(&manifest_path);
         assert_eq!(m.get("a").unwrap().version, "1.0.0");
         assert_eq!(m.get("a").unwrap().formats, vec![Format::Vst3, Format::Clap]);
+    }
+
+    #[test]
+    fn progress_is_cumulative_across_formats() {
+        let (vst, clap) = (zip_of("A.vst3/a.so"), zip_of("A.clap"));
+        let p = product("a", Some("1.0.0"), vec![asset(Format::Vst3, "u1", &vst), asset(Format::Clap, "u2", &clap)]);
+        let total = (vst.len() + clap.len()) as u64;
+        let dl = ByUrl(vec![("u1".into(), vst), ("u2".into(), clap)]);
+        let home = tempfile::tempdir().unwrap();
+        let seen = std::cell::RefCell::new(Vec::new());
+        install_core(&p, &[Format::Vst3, Format::Clap], Platform::Linux, home.path(), &dl, &home.path().join("i.json"), &|_, d, t| {
+            seen.borrow_mut().push((d, t));
+        })
+        .unwrap();
+        let seen = seen.into_inner();
+        assert!(seen.iter().all(|(_, t)| *t == total), "{seen:?}");
+        assert!(seen.windows(2).all(|w| w[0].0 <= w[1].0), "{seen:?}");
+        assert_eq!(seen.last().unwrap().0, total);
+    }
+
+    #[test]
+    fn the_install_lock_runs_one_closure_at_a_time() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let lock = std::sync::Arc::new(InstallLock::default());
+        let inside = std::sync::Arc::new(AtomicUsize::new(0));
+        let overlaps = std::sync::Arc::new(AtomicUsize::new(0));
+        let handles: Vec<_> = (0..4)
+            .map(|_| {
+                let (lock, inside, overlaps) = (lock.clone(), inside.clone(), overlaps.clone());
+                std::thread::spawn(move || {
+                    lock.run(|| {
+                        if inside.fetch_add(1, Ordering::SeqCst) != 0 {
+                            overlaps.fetch_add(1, Ordering::SeqCst);
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                        inside.fetch_sub(1, Ordering::SeqCst);
+                    })
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+        assert_eq!(overlaps.load(Ordering::SeqCst), 0);
     }
 
     #[test]

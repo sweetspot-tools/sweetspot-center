@@ -56,20 +56,75 @@ pub fn install_asset(
     }
     let dest_err = |e: std::io::Error| InstallError::Destination(e.to_string());
     std::fs::create_dir_all(dest).map_err(dest_err)?;
-    let parent = dest.parent().unwrap_or(dest);
-    let stage = tempfile::Builder::new().prefix(".sweetspot-stage-").tempdir_in(parent).map_err(dest_err)?;
+    // The stage lives inside the destination: same filesystem as the final rename and
+    // nothing is ever written outside the plugin folder.
+    let stage = tempfile::Builder::new().prefix(".sweetspot-stage-").tempdir_in(dest).map_err(dest_err)?;
 
     extract(&bytes, stage.path())?;
+    check_entries(asset.format, stage.path())?;
+    swap_in(stage.path(), dest, &|from, to| std::fs::rename(from, to))
+}
 
-    for entry in std::fs::read_dir(stage.path()).map_err(dest_err)? {
-        let entry = entry.map_err(dest_err)?;
-        let target = dest.join(entry.file_name());
-        if target.is_dir() {
-            std::fs::remove_dir_all(&target).map_err(dest_err)?;
-        } else if target.exists() {
-            std::fs::remove_file(&target).map_err(dest_err)?;
+/// Only the entries a product of this format is expected to ship may replace anything in `dest`.
+fn check_entries(format: crate::catalog::Format, stage: &Path) -> Result<(), InstallError> {
+    use crate::catalog::Format;
+    let names: Vec<String> = std::fs::read_dir(stage)
+        .map_err(|e| InstallError::Extract(e.to_string()))?
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    if names.is_empty() {
+        return Err(InstallError::Extract("the archive is empty".into()));
+    }
+    let bad = |what: &str, name: &str| InstallError::Extract(format!("unexpected entry \"{name}\": {what}"));
+    match format {
+        Format::Vst3 => names.iter().find(|n| !n.ends_with(".vst3")).map_or(Ok(()), |n| Err(bad("a VST3 archive may only hold .vst3 bundles", n))),
+        Format::Clap => names.iter().find(|n| !n.ends_with(".clap")).map_or(Ok(()), |n| Err(bad("a CLAP archive may only hold .clap files", n))),
+        Format::Standalone if names.len() == 1 => Ok(()),
+        Format::Standalone => Err(bad("a standalone archive must hold exactly one entry", &names.join(", "))),
+    }
+}
+
+/// Moves every top-level entry of `stage` into `dest`, parking the version it replaces in
+/// `stage/.backup`. If any move fails, everything already swapped is put back.
+fn swap_in(
+    stage: &Path,
+    dest: &Path,
+    rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
+) -> Result<(), InstallError> {
+    let dest_err = |e: std::io::Error| InstallError::Destination(e.to_string());
+    let names: Vec<std::ffi::OsString> = std::fs::read_dir(stage)
+        .map_err(dest_err)?
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name())
+        .collect();
+    let backup = stage.join(".backup");
+    std::fs::create_dir_all(&backup).map_err(dest_err)?;
+
+    let mut done: Vec<(std::ffi::OsString, bool)> = Vec::new();
+    for name in &names {
+        let target = dest.join(name);
+        let had_old = target.symlink_metadata().is_ok();
+        let step = (|| {
+            if had_old {
+                rename(&target, &backup.join(name))?;
+            }
+            rename(&stage.join(name), &target)
+        })();
+        if let Err(e) = step {
+            if had_old && target.symlink_metadata().is_err() {
+                let _ = std::fs::rename(backup.join(name), &target);
+            }
+            for (name, had_old) in done.iter().rev() {
+                let target = dest.join(name);
+                let _ = std::fs::remove_dir_all(&target).or_else(|_| std::fs::remove_file(&target));
+                if *had_old {
+                    let _ = std::fs::rename(backup.join(name), &target);
+                }
+            }
+            return Err(dest_err(e));
         }
-        std::fs::rename(entry.path(), &target).map_err(dest_err)?;
+        done.push((name.clone(), had_old));
     }
     Ok(())
 }
@@ -224,5 +279,76 @@ mod tests {
         install(&new, &asset_for(&new), &dest).unwrap();
         assert!(dest.join("Foo.vst3/new.txt").exists());
         assert!(!dest.join("Foo.vst3/old.txt").exists());
+    }
+
+    #[test]
+    fn stage_lives_inside_the_destination_and_leaves_nothing_in_the_parent() {
+        let root = tempfile::tempdir().unwrap();
+        let dest = root.path().join(".vst3");
+        let bytes = zip_of(&[("Foo.vst3/foo.so", "x")]);
+        install(&bytes, &asset_for(&bytes), &dest).unwrap();
+        let parent: Vec<_> = std::fs::read_dir(root.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(parent, vec![std::ffi::OsString::from(".vst3")]);
+        let inside: Vec<_> = std::fs::read_dir(&dest).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(inside, vec![std::ffi::OsString::from("Foo.vst3")]);
+    }
+
+    #[test]
+    fn a_failure_during_the_swap_restores_every_previous_version() {
+        let root = tempfile::tempdir().unwrap();
+        let dest = root.path().join(".vst3");
+        let old = zip_of(&[("A.vst3/old.txt", "old"), ("B.vst3/old.txt", "old")]);
+        install(&old, &asset_for(&old), &dest).unwrap();
+        let stage = root.path().join("stage");
+        std::fs::create_dir_all(stage.join("A.vst3")).unwrap();
+        std::fs::create_dir_all(stage.join("B.vst3")).unwrap();
+        std::fs::write(stage.join("A.vst3/new.txt"), "new").unwrap();
+        std::fs::write(stage.join("B.vst3/new.txt"), "new").unwrap();
+        let calls = std::cell::Cell::new(0);
+        let flaky = |from: &Path, to: &Path| {
+            calls.set(calls.get() + 1);
+            if calls.get() == 4 {
+                Err(std::io::Error::other("cross-device link"))
+            } else {
+                std::fs::rename(from, to)
+            }
+        };
+        let err = swap_in(&stage, &dest, &flaky).unwrap_err();
+        assert!(matches!(err, InstallError::Destination(_)));
+        for name in ["A.vst3", "B.vst3"] {
+            assert!(dest.join(name).join("old.txt").exists(), "{name} old version must be back");
+            assert!(!dest.join(name).join("new.txt").exists(), "{name} must not hold the new version");
+        }
+    }
+
+    #[test]
+    fn an_empty_archive_is_rejected() {
+        let root = tempfile::tempdir().unwrap();
+        let bytes = zip_of(&[]);
+        let err = install(&bytes, &asset_for(&bytes), &root.path().join(".vst3")).unwrap_err();
+        assert!(matches!(err, InstallError::Extract(_)));
+    }
+
+    #[test]
+    fn a_vst3_archive_may_only_hold_vst3_bundles_and_nothing_else_is_replaced() {
+        let root = tempfile::tempdir().unwrap();
+        let dest = root.path().join(".vst3");
+        std::fs::create_dir_all(&dest).unwrap();
+        std::fs::write(dest.join("notes.txt"), "mine").unwrap();
+        let bytes = zip_of(&[("notes.txt", "overwritten"), ("Foo.vst3/foo.so", "x")]);
+        let err = install(&bytes, &asset_for(&bytes), &dest).unwrap_err();
+        assert!(matches!(err, InstallError::Extract(_)));
+        assert_eq!(std::fs::read_to_string(dest.join("notes.txt")).unwrap(), "mine");
+        assert!(!dest.join("Foo.vst3").exists());
+    }
+
+    #[test]
+    fn a_standalone_archive_must_hold_exactly_one_entry() {
+        let root = tempfile::tempdir().unwrap();
+        let bytes = zip_of(&[("app", "x"), ("python", "y")]);
+        let mut asset = asset_for(&bytes);
+        asset.format = crate::catalog::Format::Standalone;
+        let err = install(&bytes, &asset, &root.path().join("bin")).unwrap_err();
+        assert!(matches!(err, InstallError::Extract(_)));
     }
 }
