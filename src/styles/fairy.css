@@ -34,9 +34,10 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
 .card { border: 1px solid var(--edge); border-radius: 3px; background: var(--panel); display: flex; flex-direction: column; overflow: hidden; }
-.card .art { width: 100%; height: 110px; object-fit: cover; background: var(--panel-dark); border-bottom: 1px solid var(--silk); }
-.card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-.card-body .action { margin-top: auto; align-self: flex-start; }
+.card .art { width: 100%; height: 130px; object-fit: contain; padding: 6px; background: var(--panel-dark); border-bottom: 1px solid var(--silk); }
+.card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid #3a3a36; }
+.card-foot .badge { align-self: center; }
 .name { font-weight: 500; }
 .desc, .ver { color: var(--silk); font-size: 12px; }
 .badge { align-self: flex-start; font-size: 11px; padding: 2px 8px; border-radius: 3px; border: 1px solid var(--silk); color: var(--silk); }

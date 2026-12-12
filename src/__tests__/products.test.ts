@@ -37,6 +37,20 @@ describe("renderProducts", () => {
     expect(cards[0].querySelector('button[data-action="install"]')).not.toBeNull();
   });
 
+  test("the action button sits in the card footer, after the description", () => {
+    renderProducts(root, [p({})], "cards", handlers());
+    const foot = root.querySelector(".card .card-foot");
+    expect(foot?.querySelector('button[data-action="install"]')).not.toBeNull();
+    expect(foot?.querySelector(".badge")).not.toBeNull();
+    expect(root.querySelector(".card")?.lastElementChild).toBe(foot);
+  });
+
+  test("a card without an action still has its footer with the status", () => {
+    renderProducts(root, [p({ status: "comingSoon", version: null })], "cards", handlers());
+    expect(root.querySelector(".card .card-foot .badge")?.textContent).toBe("Coming soon");
+    expect(root.querySelector(".card .card-foot button")).toBeNull();
+  });
+
   test("list mode renders rows instead of cards", () => {
     renderProducts(root, [p({}), p({ id: "b" })], "list", handlers());
     expect(root.querySelectorAll(".row").length).toBe(2);

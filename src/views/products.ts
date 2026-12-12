@@ -55,10 +55,12 @@ function card(p: ProductView, h: ProductHandlers): HTMLElement {
   img.alt = "";
   c.append(img);
   const body = el("div", "card-body");
-  body.append(el("div", "name", p.name), el("div", "desc", p.description), el("div", "ver", versionLine(p)), badge(p.status));
+  body.append(el("div", "name", p.name), el("div", "desc", p.description), el("div", "ver", versionLine(p)));
+  const foot = el("div", "card-foot");
+  foot.append(badge(p.status));
   const b = actionButton(p, h);
-  if (b) body.append(b);
-  c.append(body);
+  if (b) foot.append(b);
+  c.append(body, foot);
   return c;
 }
 
