@@ -1,0 +1,56 @@
+import { createHash } from "node:crypto";
+import type { GithubSource, ReleaseInfo } from "./build";
+
+const API = "https://api.github.com";
+
+export function githubSource(org: string, token: string | undefined): GithubSource {
+  const headers: Record<string, string> = { Accept: "application/vnd.github+json", "User-Agent": "sweetspot-center-catalog" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  async function json<T>(url: string): Promise<T | null> {
+    const res = await fetch(url, { headers });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    return (await res.json()) as T;
+  }
+
+  return {
+    async listProductRepos() {
+      const repos: string[] = [];
+      for (let page = 1; ; page++) {
+        const batch = await json<{ full_name: string; topics?: string[]; archived: boolean }[]>(
+          `${API}/orgs/${org}/repos?per_page=100&page=${page}`,
+        );
+        if (!batch || batch.length === 0) break;
+        for (const r of batch) if (!r.archived && r.topics?.includes("sweetspot-product")) repos.push(r.full_name);
+        if (batch.length < 100) break;
+      }
+      return repos.sort();
+    },
+    async readManifest(repo) {
+      const res = await fetch(`https://raw.githubusercontent.com/${repo}/master/sweetspot.json`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    },
+    async latestRelease(repo): Promise<ReleaseInfo | null> {
+      const r = await json<{
+        tag_name: string;
+        body: string | null;
+        published_at: string;
+        assets: { name: string; browser_download_url: string; size: number }[];
+      }>(`${API}/repos/${repo}/releases/latest`);
+      if (!r) return null;
+      return {
+        tag: r.tag_name,
+        body: r.body ?? "",
+        publishedAt: r.published_at,
+        assets: r.assets.map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })),
+      };
+    },
+    async sha256(url) {
+      const res = await fetch(url, { headers: { "User-Agent": "sweetspot-center-catalog" } });
+      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+      return createHash("sha256").update(Buffer.from(await res.arrayBuffer())).digest("hex");
+    },
+  };
+}

@@ -26,3 +26,4 @@ dist-ssr
 .superpowers/
 src-tauri/target
 src-tauri/gen
+dist-catalog
