@@ -61,27 +61,36 @@ pub fn install_asset(
     let stage = tempfile::Builder::new().prefix(".sweetspot-stage-").tempdir_in(dest).map_err(dest_err)?;
 
     extract(&bytes, stage.path())?;
-    check_entries(asset.format, stage.path())?;
+    keep_installable(asset.format, stage.path())?;
     swap_in(stage.path(), dest, &|from, to| std::fs::rename(from, to))
 }
 
-/// Only the entries a product of this format is expected to ship may replace anything in `dest`.
-fn check_entries(format: crate::catalog::Format, stage: &Path) -> Result<(), InstallError> {
+/// Keeps in the stage only what this format installs: bundles for VST3 and CLAP (licence and
+/// notes files shipped next to them stay out of the plugin folder), exactly one entry for a standalone.
+fn keep_installable(format: crate::catalog::Format, stage: &Path) -> Result<(), InstallError> {
     use crate::catalog::Format;
-    let names: Vec<String> = std::fs::read_dir(stage)
-        .map_err(|e| InstallError::Extract(e.to_string()))?
-        .filter_map(|e| e.ok())
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect();
-    if names.is_empty() {
-        return Err(InstallError::Extract("the archive is empty".into()));
+    let err = |e: std::io::Error| InstallError::Extract(e.to_string());
+    let extension = match format {
+        Format::Vst3 => Some(".vst3"),
+        Format::Clap => Some(".clap"),
+        Format::Standalone => None,
+    };
+    let mut kept = 0usize;
+    let entries: Vec<_> = std::fs::read_dir(stage).map_err(err)?.filter_map(|e| e.ok()).collect();
+    for entry in &entries {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        match extension {
+            Some(ext) if !name.ends_with(ext) => {
+                let path = entry.path();
+                if path.is_dir() { std::fs::remove_dir_all(&path) } else { std::fs::remove_file(&path) }.map_err(err)?;
+            }
+            _ => kept += 1,
+        }
     }
-    let bad = |what: &str, name: &str| InstallError::Extract(format!("unexpected entry \"{name}\": {what}"));
-    match format {
-        Format::Vst3 => names.iter().find(|n| !n.ends_with(".vst3")).map_or(Ok(()), |n| Err(bad("a VST3 archive may only hold .vst3 bundles", n))),
-        Format::Clap => names.iter().find(|n| !n.ends_with(".clap")).map_or(Ok(()), |n| Err(bad("a CLAP archive may only hold .clap files", n))),
-        Format::Standalone if names.len() == 1 => Ok(()),
-        Format::Standalone => Err(bad("a standalone archive must hold exactly one entry", &names.join(", "))),
+    match (extension, kept) {
+        (_, 0) => Err(InstallError::Extract("the archive holds nothing to install".into())),
+        (None, n) if n > 1 => Err(InstallError::Extract("a standalone archive must hold exactly one entry".into())),
+        _ => Ok(()),
     }
 }
 
@@ -330,16 +339,28 @@ mod tests {
     }
 
     #[test]
-    fn a_vst3_archive_may_only_hold_vst3_bundles_and_nothing_else_is_replaced() {
+    fn only_the_bundles_are_installed_and_licence_files_in_the_zip_are_left_out() {
         let root = tempfile::tempdir().unwrap();
         let dest = root.path().join(".vst3");
         std::fs::create_dir_all(&dest).unwrap();
         std::fs::write(dest.join("notes.txt"), "mine").unwrap();
-        let bytes = zip_of(&[("notes.txt", "overwritten"), ("Foo.vst3/foo.so", "x")]);
+        std::fs::write(dest.join("LICENSE"), "mine too").unwrap();
+        let bytes = zip_of(&[("LICENSE", "overwritten"), ("notes.txt", "overwritten"), ("LICENSES/x.txt", "l"), ("Foo.vst3/foo.so", "x")]);
+        install(&bytes, &asset_for(&bytes), &dest).unwrap();
+        assert!(dest.join("Foo.vst3/foo.so").exists());
+        assert_eq!(std::fs::read_to_string(dest.join("notes.txt")).unwrap(), "mine");
+        assert_eq!(std::fs::read_to_string(dest.join("LICENSE")).unwrap(), "mine too");
+        assert!(!dest.join("LICENSES").exists());
+    }
+
+    #[test]
+    fn a_vst3_archive_without_a_bundle_is_rejected() {
+        let root = tempfile::tempdir().unwrap();
+        let dest = root.path().join(".vst3");
+        let bytes = zip_of(&[("LICENSE", "l"), ("notes.txt", "n")]);
         let err = install(&bytes, &asset_for(&bytes), &dest).unwrap_err();
         assert!(matches!(err, InstallError::Extract(_)));
-        assert_eq!(std::fs::read_to_string(dest.join("notes.txt")).unwrap(), "mine");
-        assert!(!dest.join("Foo.vst3").exists());
+        assert!(!dest.join("LICENSE").exists());
     }
 
     #[test]
