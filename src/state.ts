@@ -2,7 +2,7 @@ export type ViewMode = "cards" | "list";
 
 const MODE_KEY = "sweetspot-center.view-mode";
 
-export const SITE_URL = "https://sweetspot-tools.github.io/";
+export const SITE_URL = "https://sweetspot-tools.com/";
 
 export function loadViewMode(storage: Pick<Storage, "getItem"> = window.localStorage): ViewMode {
   return storage.getItem(MODE_KEY) === "list" ? "list" : "cards";

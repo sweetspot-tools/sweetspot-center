@@ -8,7 +8,7 @@ describe("tauri.conf.json", () => {
     const csp: string = conf.app.security.csp;
     expect(typeof csp).toBe("string");
     expect(csp).toContain("default-src 'self'");
-    expect(csp).toContain("frame-src https://sweetspot-tools.github.io");
+    expect(csp).toContain("frame-src https://sweetspot-tools.com");
     expect(csp).toContain("img-src 'self' https://raw.githubusercontent.com");
   });
 
