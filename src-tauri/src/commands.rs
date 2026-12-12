@@ -115,6 +115,19 @@ pub fn install_core(
     manifest.write(manifest_path).map_err(|e| e.to_string())
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FolderEntry {
+    pub format: Format,
+    pub path: String,
+}
+
+pub fn plugin_folders(platform: Platform, home: &Path) -> Vec<FolderEntry> {
+    [Format::Vst3, Format::Clap, Format::Standalone]
+        .into_iter()
+        .map(|format| FolderEntry { format, path: crate::paths::plugin_dir(platform, format, home).display().to_string() })
+        .collect()
+}
+
 pub fn run_updates(ids: &[String], update: impl Fn(&str) -> Result<(), String>) -> Vec<UpdateReportEntry> {
     ids.iter()
         .map(|id| match update(id) {
@@ -184,6 +197,12 @@ pub mod tauri_commands {
         })
         .await
         .map_err(|e| e.to_string())?
+    }
+
+    #[tauri::command]
+    pub fn get_plugin_folders() -> Result<Vec<FolderEntry>, String> {
+        let home = dirs::home_dir().ok_or("cannot find the home folder")?;
+        Ok(plugin_folders(crate::paths::current_platform(), &home))
     }
 
     #[tauri::command]
@@ -323,6 +342,15 @@ mod tests {
         assert!(report[0].ok && report[2].ok);
         assert!(!report[1].ok);
         assert_eq!(report[1].error.as_deref(), Some("boom"));
+    }
+
+    #[test]
+    fn plugin_folders_lists_every_format_for_the_platform() {
+        let folders = plugin_folders(Platform::Linux, Path::new("/h"));
+        assert_eq!(folders.len(), 3);
+        assert_eq!(folders[0], FolderEntry { format: Format::Vst3, path: "/h/.vst3".into() });
+        assert_eq!(folders[1], FolderEntry { format: Format::Clap, path: "/h/.clap".into() });
+        assert_eq!(folders[2], FolderEntry { format: Format::Standalone, path: "/h/.local/bin".into() });
     }
 
     #[test]
