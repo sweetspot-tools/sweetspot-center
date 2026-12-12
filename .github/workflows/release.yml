@@ -8,8 +8,8 @@ on:
         description: Release tag, e.g. v1.3.0
         required: true
         type: string
-      artifacts-path:
-        description: Folder containing the files to attach to the release
+      artifact-name:
+        description: Name of the artifact (actions/upload-artifact) holding the files to attach
         required: true
         type: string
     secrets:
@@ -22,10 +22,16 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: release-files
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ inputs.tag }}" "${{ inputs.artifacts-path }}"/* --repo "${{ github.repository }}" --generate-notes
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: gh release create "$TAG" release-files/* --repo "$REPO" --generate-notes
       - name: Tell the center
         env:
           GH_TOKEN: ${{ secrets.CENTER_DISPATCH_TOKEN }}

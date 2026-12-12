@@ -25,12 +25,14 @@
 
 ```yaml
 jobs:
+  build:
+    # ... builds the zips and ends with actions/upload-artifact, name: release-files
   publish:
     needs: build
     uses: sweetspot-tools/sweetspot-center/.github/workflows/release.yml@master
     with:
       tag: ${{ github.ref_name }}
-      artifacts-path: dist
+      artifact-name: release-files
     secrets:
       CENTER_DISPATCH_TOKEN: ${{ secrets.CENTER_DISPATCH_TOKEN }}
 ```

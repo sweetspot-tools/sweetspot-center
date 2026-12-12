@@ -29,12 +29,21 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build catalog.json
+        id: build
+        continue-on-error: true
         run: pnpm tsx tools/catalog/main.ts
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # A broken product must not freeze every other product: publish whatever was built.
       - uses: actions/configure-pages@v5
+        if: hashFiles('dist-catalog/catalog.json') != ''
       - uses: actions/upload-pages-artifact@v3
+        if: hashFiles('dist-catalog/catalog.json') != ''
         with:
           path: dist-catalog
       - id: deploy
+        if: hashFiles('dist-catalog/catalog.json') != ''
         uses: actions/deploy-pages@v4
+      - name: Fail when a product had problems
+        if: steps.build.outcome == 'failure'
+        run: exit 1
