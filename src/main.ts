@@ -1,5 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import "./styles/fairy.css";
+import { check } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { findUpdate, renderUpdateBanner } from "./updater";
 import { loadViewMode, saveViewMode, SITE_URL, type ViewMode } from "./state";
 import type { ProductsResponse } from "./types";
 import { renderCatalogError, renderProducts } from "./views/products";
@@ -76,3 +79,10 @@ async function refresh(): Promise<void> {
 }
 
 void refresh();
+
+void findUpdate(check).then((update) => {
+  if (!update) return;
+  renderUpdateBanner(app.querySelector<HTMLElement>(".shell")!.parentElement!, update.version, () => {
+    void update.downloadAndInstall().then(() => relaunch());
+  });
+});

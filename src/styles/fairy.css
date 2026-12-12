@@ -59,3 +59,5 @@ button:disabled { opacity: .45; cursor: default; }
 .site { width: 100%; height: calc(100vh - 100px); border: 1px solid var(--edge); border-radius: 3px; background: #fff; }
 .news-item { border: 1px solid var(--edge); border-radius: 3px; background: var(--panel); padding: 12px 14px; margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
 .news-item .notes { white-space: pre-wrap; font: inherit; color: var(--silk); margin: 6px 0 0; }
+
+.update-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--amber); border-radius: 3px; background: var(--panel); padding: 8px 12px; margin-bottom: 14px; color: var(--amber); }
