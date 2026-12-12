@@ -1,0 +1,32 @@
+name: release
+# Reusable workflow for the product repos: publishes a GitHub release and tells
+# the center to rebuild its catalog. See docs/product-guide.md.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag, e.g. v1.3.0
+        required: true
+        type: string
+      artifacts-path:
+        description: Folder containing the files to attach to the release
+        required: true
+        type: string
+    secrets:
+      CENTER_DISPATCH_TOKEN:
+        description: Token allowed to dispatch events on sweetspot-tools/sweetspot-center
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ inputs.tag }}" "${{ inputs.artifacts-path }}"/* --repo "${{ github.repository }}" --generate-notes
+      - name: Tell the center
+        env:
+          GH_TOKEN: ${{ secrets.CENTER_DISPATCH_TOKEN }}
+        run: gh api repos/sweetspot-tools/sweetspot-center/dispatches -f event_type=product-released
