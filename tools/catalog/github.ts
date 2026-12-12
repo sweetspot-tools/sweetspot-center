@@ -21,7 +21,8 @@ export function githubSource(org: string, token: string | undefined): GithubSour
         const batch = await json<{ full_name: string; topics?: string[]; archived: boolean }[]>(
           `${API}/orgs/${org}/repos?per_page=100&page=${page}`,
         );
-        if (!batch || batch.length === 0) break;
+        if (batch === null) throw new Error(`organization ${org} not found or not readable (HTTP 404)`);
+        if (batch.length === 0) break;
         for (const r of batch) if (!r.archived && r.topics?.includes("sweetspot-product")) repos.push(r.full_name);
         if (batch.length < 100) break;
       }

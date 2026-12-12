@@ -53,6 +53,7 @@ describe("renderSite", () => {
     const open = vi.fn();
     renderSite(root, "https://sweetspot-tools.github.io/", open);
     expect(root.querySelector("iframe")?.getAttribute("src")).toBe("https://sweetspot-tools.github.io/");
+    expect(root.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-popups");
     (root.querySelector('button[data-action="open-browser"]') as HTMLButtonElement).click();
     expect(open).toHaveBeenCalledWith("https://sweetspot-tools.github.io/");
   });

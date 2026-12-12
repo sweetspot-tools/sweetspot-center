@@ -16,5 +16,6 @@ export function renderSite(root: HTMLElement, url: string, open: (url: string) =
   frame.className = "site";
   frame.src = url;
   frame.title = "sweetspot-tools website";
+  frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups");
   root.append(bar, frame);
 }
