@@ -16,6 +16,8 @@ export interface ProductManifest {
   description: string;
   image: string;
   assets: AssetSpec[];
+  /** For repos that hold several products: release tags of this product start with it. */
+  tagPrefix?: string;
 }
 
 export interface CatalogAsset {

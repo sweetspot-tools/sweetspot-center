@@ -33,13 +33,22 @@ export function githubSource(org: string, token: string | undefined): GithubSour
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     },
-    async latestRelease(repo): Promise<ReleaseInfo | null> {
-      const r = await json<{
+    async latestRelease(repo, tagPrefix): Promise<ReleaseInfo | null> {
+      interface Raw {
         tag_name: string;
         body: string | null;
         published_at: string;
+        draft?: boolean;
+        prerelease?: boolean;
         assets: { name: string; browser_download_url: string; size: number }[];
-      }>(`${API}/repos/${repo}/releases/latest`);
+      }
+      let r: Raw | null | undefined;
+      if (tagPrefix) {
+        const all = await json<Raw[]>(`${API}/repos/${repo}/releases?per_page=100`);
+        r = all?.find((x) => !x.draft && !x.prerelease && x.tag_name.startsWith(tagPrefix));
+      } else {
+        r = await json<Raw>(`${API}/repos/${repo}/releases/latest`);
+      }
       if (!r) return null;
       return {
         tag: r.tag_name,

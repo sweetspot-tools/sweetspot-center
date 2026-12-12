@@ -17,7 +17,7 @@ function fakeSource(opts: {
   return {
     listProductRepos: async () => opts.repos,
     readManifest: async (repo) => opts.manifests[repo],
-    latestRelease: async (repo) => opts.releases[repo] ?? null,
+    latestRelease: async (repo, prefix) => opts.releases[prefix ? `${repo}|${prefix}` : repo] ?? null,
     sha256: async (url) => `sha-of-${url}`,
   };
 }
@@ -104,6 +104,60 @@ describe("buildCatalog", () => {
     const { catalog, problems } = await buildCatalog(source, now);
     expect(catalog.products[0].version).toBeNull();
     expect(problems.join("\n")).toContain("latest");
+  });
+});
+
+describe("buildCatalog with several products in one repo", () => {
+  const rel = (tag: string, asset: string) => ({
+    tag,
+    body: "n",
+    publishedAt: "2026-12-01T00:00:00Z",
+    assets: [{ name: asset, url: `https://x/${asset}`, size: 1 }],
+  });
+
+  test("each product reads its own release through its tag prefix", async () => {
+    const source = fakeSource({
+      repos: ["sweetspot-tools/fairy-tapes"],
+      manifests: {
+        "sweetspot-tools/fairy-tapes": {
+          products: [
+            { ...manifest("the-stripper", [["linux", "vst3", "TheStripper-*-linux.zip"]]), tagPrefix: "the-stripper-" },
+            { ...manifest("pillow-talk", [["linux", "vst3", "PillowTalk-*-linux.zip"]]), tagPrefix: "pillow-talk-" },
+          ],
+        },
+      },
+      releases: {
+        "sweetspot-tools/fairy-tapes|the-stripper-": rel("the-stripper-v1.2.0", "TheStripper-1.2.0-linux.zip"),
+        "sweetspot-tools/fairy-tapes|pillow-talk-": rel("pillow-talk-v0.3.1", "PillowTalk-0.3.1-linux.zip"),
+      },
+    });
+    const { catalog, problems } = await buildCatalog(source, now);
+    expect(problems).toEqual([]);
+    expect(catalog.products.map((p) => [p.id, p.version, p.assets[0].name])).toEqual([
+      ["the-stripper", "1.2.0", "TheStripper-1.2.0-linux.zip"],
+      ["pillow-talk", "0.3.1", "PillowTalk-0.3.1-linux.zip"],
+    ]);
+  });
+
+  test("a prefixed product with no matching release is listed as coming soon", async () => {
+    const source = fakeSource({
+      repos: ["sweetspot-tools/fairy-tapes"],
+      manifests: { "sweetspot-tools/fairy-tapes": { products: [{ ...manifest("hotline"), tagPrefix: "hotline-" }] } },
+      releases: {},
+    });
+    const { catalog, problems } = await buildCatalog(source, now);
+    expect(problems).toEqual([]);
+    expect(catalog.products[0]).toMatchObject({ id: "hotline", version: null, assets: [] });
+  });
+
+  test("an absolute image URL is kept as it is", async () => {
+    const source = fakeSource({
+      repos: ["sweetspot-tools/x"],
+      manifests: { "sweetspot-tools/x": { ...manifest("x"), image: "https://raw.githubusercontent.com/sweetspot-tools/.github/main/profile/images/x.png" } },
+      releases: {},
+    });
+    const { catalog } = await buildCatalog(source, now);
+    expect(catalog.products[0].image).toBe("https://raw.githubusercontent.com/sweetspot-tools/.github/main/profile/images/x.png");
   });
 });
 

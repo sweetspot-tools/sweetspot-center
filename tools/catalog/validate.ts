@@ -36,6 +36,8 @@ export function validateManifest(input: unknown): ValidationResult {
     });
   }
 
+  if ("tagPrefix" in input && !nonEmpty(input.tagPrefix)) errors.push("tagPrefix must be a non-empty string");
+
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -45,6 +47,36 @@ export function validateManifest(input: unknown): ValidationResult {
       description: input.description as string,
       image: input.image as string,
       assets,
+      ...(typeof input.tagPrefix === "string" ? { tagPrefix: input.tagPrefix } : {}),
     },
   };
+}
+
+export type RepoValidationResult =
+  | { ok: true; value: ProductManifest[] }
+  | { ok: false; errors: string[] };
+
+/** A repo's sweetspot.json: one product object, or `{ "products": [...] }` for a repo with several. */
+export function validateRepoManifest(input: unknown): RepoValidationResult {
+  if (!isObject(input)) return { ok: false, errors: ["manifest must be an object"] };
+  if (!("products" in input)) {
+    const one = validateManifest(input);
+    return one.ok ? { ok: true, value: [one.value] } : one;
+  }
+  if (!Array.isArray(input.products) || input.products.length === 0) {
+    return { ok: false, errors: ["products must be a non-empty array"] };
+  }
+  const errors: string[] = [];
+  const products: ProductManifest[] = [];
+  input.products.forEach((p, i) => {
+    const r = validateManifest(p);
+    if (r.ok) products.push(r.value);
+    else errors.push(...r.errors.map((e) => `products[${i}]: ${e}`));
+  });
+  const seen = new Set<string>();
+  for (const p of products) {
+    if (seen.has(p.id)) errors.push(`duplicate product id "${p.id}"`);
+    seen.add(p.id);
+  }
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, value: products };
 }

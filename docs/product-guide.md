@@ -17,8 +17,9 @@
 ```
 
 - `id`: lowercase letters, digits and `-`.
-- `image`: path inside the repo, shown on the product card.
-- `pattern`: glob (`*`) on the release asset name. Each asset is a `.zip` holding the plugin bundle, or the app for `standalone`.
+- Several products in one repo (like fairy-tapes): use `{ "products": [ ... ] }` with one entry per product and a `tagPrefix` on each (e.g. `"the-stripper-"` for tags like `the-stripper-v1.2.0`). The center then reads each product's newest release whose tag starts with its prefix.
+- `image`: path inside the repo on `master`, or a full `https://` URL, shown on the product card.
+- `pattern`: glob (`*`) on the release asset name. Each asset is a `.zip`. VST3 and CLAP zips hold the `.vst3` / `.clap` bundle (other files, such as licences, are ignored and never copied into the plugin folder). A `standalone` zip holds exactly one top-level folder or file. Suggested name: `<id>-<version>-<platform>-<format>.zip`.
 - `platform`: `linux`, `windows` or `macos`. `format`: `vst3`, `clap` or `standalone`.
 
 3. Publish releases tagged `vMAJOR.MINOR.PATCH` with those assets. From your own release workflow, call the reusable one:
