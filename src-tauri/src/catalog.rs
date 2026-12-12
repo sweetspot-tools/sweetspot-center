@@ -49,7 +49,8 @@ pub struct Catalog {
     pub products: Vec<CatalogProduct>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum CatalogSource {
     Network,
     Cache,

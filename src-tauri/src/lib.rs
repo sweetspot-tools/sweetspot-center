@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod commands;
 pub mod installed;
 pub mod installer;
 pub mod paths;
@@ -7,6 +8,11 @@ pub mod paths;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::tauri_commands::get_products,
+            commands::tauri_commands::install_product,
+            commands::tauri_commands::update_all
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
