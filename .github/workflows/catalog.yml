@@ -1,4 +1,5 @@
 name: catalog
+# Re-indexed by GitHub on 2026-12-12.
 on:
   schedule:
     - cron: "17 * * * *"
