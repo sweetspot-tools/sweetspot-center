@@ -18,6 +18,7 @@ pub struct ProductView {
     pub status: ProductStatus,
     pub formats: Vec<Format>,
     pub notes: String,
+    pub published_at: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -62,6 +63,7 @@ pub fn build_views(catalog: &Catalog, manifest: &InstalledManifest, platform: Pl
                 status: crate::installed::status(installed, p, platform),
                 formats,
                 notes: p.notes.clone(),
+                published_at: p.published_at.clone(),
             }
         })
         .collect()
@@ -282,7 +284,7 @@ mod tests {
             repo: format!("sweetspot-tools/{id}"),
             version: version.map(String::from),
             notes: "n".into(),
-            published_at: None,
+            published_at: version.map(|_| "2026-12-01T00:00:00Z".to_string()),
             assets,
         }
     }
@@ -303,6 +305,8 @@ mod tests {
         assert_eq!(views[0].status, ProductStatus::UpdateAvailable);
         assert_eq!(views[0].installed_version.as_deref(), Some("1.2.0"));
         assert_eq!(views[0].formats, vec![Format::Vst3]);
+        assert_eq!(views[0].published_at.as_deref(), Some("2026-12-01T00:00:00Z"));
+        assert_eq!(views[1].published_at, None);
         assert_eq!(views[1].status, ProductStatus::ComingSoon);
         assert_eq!(views[1].installed_version, None);
     }

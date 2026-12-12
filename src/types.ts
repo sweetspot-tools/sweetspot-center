@@ -12,6 +12,7 @@ export interface ProductView {
   status: ProductStatus;
   formats: Format[];
   notes: string;
+  publishedAt: string | null;
 }
 
 export interface ProductsResponse {

@@ -9,7 +9,7 @@ export default defineConfig(() => ({
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors
-  test: { environmentOptions: { happyDOM: { url: "http://localhost/" } } },
+  test: { environmentOptions: { happyDOM: { url: "http://localhost/", settings: { disableIframePageLoading: true } } } },
   clearScreen: false,
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {

@@ -13,6 +13,7 @@ const product: ProductView = {
   status: "notInstalled",
   formats: ["vst3", "clap"],
   notes: "Fixed the counter",
+  publishedAt: null,
 };
 
 let root: HTMLElement;

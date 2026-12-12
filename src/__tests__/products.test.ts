@@ -14,6 +14,7 @@ const p = (over: Partial<ProductView>): ProductView => ({
   status: "notInstalled",
   formats: ["vst3"],
   notes: "",
+  publishedAt: null,
   ...over,
 });
 

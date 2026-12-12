@@ -55,3 +55,7 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .bar { height: 8px; border: 1px solid var(--silk); border-radius: 3px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: var(--amber); }
 button:disabled { opacity: .45; cursor: default; }
+
+.site { width: 100%; height: calc(100vh - 100px); border: 1px solid var(--edge); border-radius: 3px; background: #fff; }
+.news-item { border: 1px solid var(--edge); border-radius: 3px; background: var(--panel); padding: 12px 14px; margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.news-item .notes { white-space: pre-wrap; font: inherit; color: var(--silk); margin: 6px 0 0; }
