@@ -3,6 +3,13 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_call: # app-release.yml runs these tests before it packages a tag
+
+# A new push to master cancels the run it replaces. Pull requests and release runs are never cancelled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest

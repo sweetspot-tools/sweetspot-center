@@ -20,8 +20,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Tag matches the versions and the updater key is real
         run: pnpm tsx tools/check-release.ts "$GITHUB_REF_NAME"
+  test:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
   release:
-    needs: check
+    needs: [check, test]
     strategy:
       fail-fast: false
       matrix:
@@ -43,9 +47,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
       - name: System dependencies
         if: matrix.os == 'ubuntu-22.04'
         run: |

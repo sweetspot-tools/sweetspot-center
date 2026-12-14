@@ -49,7 +49,7 @@ The design and the implementation plan are in [docs/superpowers](docs/superpower
 
 ## Releasing
 
-Tag `vMAJOR.MINOR.PATCH` on `master`. The workflow checks that the tag matches the versions in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` and that the updater key is set, builds the Linux, Windows and macOS packages, and publishes them with the files the updater needs. The signing key is generated once with `pnpm tauri signer generate`: the public key goes in `src-tauri/tauri.conf.json`, the private key and its password in the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+Tag `vMAJOR.MINOR.PATCH` on `master`. The workflow runs the tests, checks that the tag matches the versions in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` and that the updater key is set, builds the Linux, Windows and macOS packages, and publishes them with the files the updater needs. The signing key is generated once with `pnpm tauri signer generate`: the public key goes in `src-tauri/tauri.conf.json`, the private key and its password in the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## License
 
