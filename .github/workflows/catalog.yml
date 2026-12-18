@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -42,8 +42,15 @@ jobs:
         if: hashFiles('dist-catalog/catalog.json') != ''
         with:
           path: dist-catalog
+      # deploy-pages sometimes cannot see an artifact uploaded seconds earlier: try once more after a pause.
       - id: deploy
         if: hashFiles('dist-catalog/catalog.json') != ''
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: deploy-retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
       - name: Fail when a product had problems
         if: steps.build.outcome == 'failure'
