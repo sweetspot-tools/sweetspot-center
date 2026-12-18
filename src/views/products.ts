@@ -7,10 +7,12 @@ export interface ProductHandlers {
   onModeChange(mode: ViewMode): void;
 }
 
-export function badgeFor(status: ProductStatus): { label: string; tone: "ok" | "warn" | "neutral" } {
+export function badgeFor(status: ProductStatus, version: string | null = null): { label: string; tone: "ok" | "warn" | "neutral" } {
   switch (status) {
     case "updateAvailable":
       return { label: "Update available", tone: "warn" };
+    case "updateUnavailable":
+      return { label: `${version ?? "The new version"} not available on this system`, tone: "neutral" };
     case "upToDate":
       return { label: "Up to date", tone: "ok" };
     case "notInstalled":
@@ -43,8 +45,8 @@ function actionButton(p: ProductView, h: ProductHandlers): HTMLButtonElement | n
   return b;
 }
 
-function badge(status: ProductStatus): HTMLElement {
-  const { label, tone } = badgeFor(status);
+function badge(p: ProductView): HTMLElement {
+  const { label, tone } = badgeFor(p.status, p.version);
   return el("span", `badge ${tone}`, label);
 }
 
@@ -57,7 +59,7 @@ function card(p: ProductView, h: ProductHandlers): HTMLElement {
   const body = el("div", "card-body");
   body.append(el("div", "name", p.name), el("div", "desc", p.description), el("div", "ver", versionLine(p)));
   const foot = el("div", "card-foot");
-  foot.append(badge(p.status));
+  foot.append(badge(p));
   const b = actionButton(p, h);
   if (b) foot.append(b);
   c.append(body, foot);
@@ -71,7 +73,7 @@ function row(p: ProductView, h: ProductHandlers): HTMLElement {
   thumb.alt = "";
   const info = el("div", "info");
   info.append(el("div", "name", p.name), el("div", "ver", `${versionLine(p)} · ${p.description}`));
-  r.append(thumb, info, badge(p.status));
+  r.append(thumb, info, badge(p));
   const b = actionButton(p, h);
   r.append(b ?? el("span"));
   return r;

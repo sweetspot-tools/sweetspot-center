@@ -20,6 +20,8 @@ pub enum ProductStatus {
     NotInstalled,
     UpToDate,
     UpdateAvailable,
+    /// Installed, and the catalog has a newer version that does not ship for this platform.
+    UpdateUnavailable,
     ComingSoon,
     Unsupported,
 }
@@ -60,24 +62,26 @@ pub fn status(
     let Some(version) = product.version.as_deref() else {
         return ProductStatus::ComingSoon;
     };
-    if !product.assets.iter().any(|a| a.platform == platform) {
-        return ProductStatus::Unsupported;
-    }
+    let ships_here = product.assets.iter().any(|a| a.platform == platform);
     let Some(installed) = installed else {
-        return ProductStatus::NotInstalled;
+        return if ships_here { ProductStatus::NotInstalled } else { ProductStatus::Unsupported };
     };
-    match (semver::Version::parse(&installed.version), semver::Version::parse(version)) {
-        (Ok(have), Ok(available)) => {
-            // A pre-release in the catalog never replaces a stable install.
-            if !available.pre.is_empty() && have.pre.is_empty() {
-                ProductStatus::UpToDate
-            } else if available > have {
-                ProductStatus::UpdateAvailable
-            } else {
-                ProductStatus::UpToDate
-            }
-        }
-        _ => ProductStatus::UpdateAvailable,
+    if !is_newer(version, &installed.version) {
+        ProductStatus::UpToDate
+    } else if ships_here {
+        ProductStatus::UpdateAvailable
+    } else {
+        // A release can skip a platform: what is installed stays, the newer version is not offered here.
+        ProductStatus::UpdateUnavailable
+    }
+}
+
+/// Whether the catalog version should replace the installed one.
+fn is_newer(available: &str, installed: &str) -> bool {
+    match (semver::Version::parse(installed), semver::Version::parse(available)) {
+        // A pre-release in the catalog never replaces a stable install.
+        (Ok(have), Ok(available)) => (available.pre.is_empty() || !have.pre.is_empty()) && available > have,
+        _ => true,
     }
 }
 
@@ -131,6 +135,20 @@ mod tests {
     fn same_version_is_up_to_date() {
         let i = installed("1.3.0");
         assert_eq!(status(Some(&i), &product(Some("1.3.0"), &[L]), L), ProductStatus::UpToDate);
+    }
+
+    const W: Platform = Platform::Windows;
+
+    #[test]
+    fn an_installed_product_whose_newer_release_skips_this_platform_has_its_update_unavailable() {
+        let i = installed("1.4.0");
+        assert_eq!(status(Some(&i), &product(Some("1.4.1"), &[L]), W), ProductStatus::UpdateUnavailable);
+    }
+
+    #[test]
+    fn an_installed_product_at_the_catalog_version_stays_up_to_date_without_assets_for_this_platform() {
+        let i = installed("1.4.1");
+        assert_eq!(status(Some(&i), &product(Some("1.4.1"), &[L]), W), ProductStatus::UpToDate);
     }
 
     #[test]

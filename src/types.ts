@@ -1,6 +1,6 @@
 export type Format = "vst3" | "clap" | "standalone";
 
-export type ProductStatus = "notInstalled" | "upToDate" | "updateAvailable" | "comingSoon" | "unsupported";
+export type ProductStatus = "notInstalled" | "upToDate" | "updateAvailable" | "updateUnavailable" | "comingSoon" | "unsupported";
 
 export interface ProductView {
   id: string;

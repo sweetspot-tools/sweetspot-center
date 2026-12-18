@@ -88,6 +88,14 @@ describe("renderProducts", () => {
     expect(root.textContent).toContain("Not available on this system");
   });
 
+  test("an installed product whose new version skips this system keeps its version and gets no button", () => {
+    renderProducts(root, [p({ status: "updateUnavailable", version: "1.4.1", installedVersion: "1.4.0" })], "cards", handlers());
+    expect(root.querySelectorAll('button[data-action="install"]').length).toBe(0);
+    expect(root.querySelector(".badge")?.textContent).toBe("1.4.1 not available on this system");
+    expect(root.querySelector(".ver")?.textContent).toBe("1.4.0");
+    expect(root.querySelector(".updates-count")).toBeNull();
+  });
+
   test("clicking install passes the product id", () => {
     const h = handlers();
     renderProducts(root, [p({})], "cards", h);
