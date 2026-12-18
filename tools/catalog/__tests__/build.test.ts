@@ -16,7 +16,11 @@ function fakeSource(opts: {
 }): GithubSource {
   return {
     listProductRepos: async () => opts.repos,
-    readManifest: async (repo) => opts.manifests[repo],
+    readManifest: async (repo, ref) => {
+      const key = ref ? `${repo}@${ref}` : repo;
+      if (ref && !(key in opts.manifests)) throw new Error("HTTP 404");
+      return opts.manifests[key];
+    },
     latestRelease: async (repo, prefix) => opts.releases[prefix ? `${repo}|${prefix}` : repo] ?? null,
     sha256: async (url) => `sha-of-${url}`,
   };
@@ -72,7 +76,7 @@ describe("buildCatalog", () => {
     expect(problems.join("\n")).toContain("sweetspot-tools/bad");
   });
 
-  test("a declared platform with no matching asset is reported", async () => {
+  test("a declared platform with no matching asset is a warning, not a problem", async () => {
     const source = fakeSource({
       repos: ["sweetspot-tools/swingers"],
       manifests: {
@@ -90,9 +94,58 @@ describe("buildCatalog", () => {
         },
       },
     });
-    const { catalog, problems } = await buildCatalog(source, now);
+    const { catalog, problems, warnings } = await buildCatalog(source, now);
     expect(catalog.products[0].assets.map((a) => a.platform)).toEqual(["linux"]);
-    expect(problems.join("\n")).toContain("windows");
+    expect(problems).toEqual([]);
+    expect(warnings.join("\n")).toContain("windows");
+  });
+
+  test("the asset list comes from the manifest at the release tag, not from master", async () => {
+    const both = manifest("reel-tease", [
+      ["linux", "standalone", "reel-tease-*-linux-standalone.zip"],
+      ["windows", "standalone", "reel-tease-*-windows-standalone.zip"],
+    ]);
+    const source = fakeSource({
+      repos: ["sweetspot-tools/reel-tease"],
+      manifests: {
+        "sweetspot-tools/reel-tease": both,
+        "sweetspot-tools/reel-tease@v1.4.1": manifest("reel-tease", [["linux", "standalone", "reel-tease-*-linux-standalone.zip"]]),
+      },
+      releases: {
+        "sweetspot-tools/reel-tease": {
+          tag: "v1.4.1",
+          body: "",
+          publishedAt: "2026-12-14T00:00:00Z",
+          assets: [{ name: "reel-tease-1.4.1-linux-standalone.zip", url: "https://x/r.zip", size: 1 }],
+        },
+      },
+    });
+    const { catalog, problems, warnings } = await buildCatalog(source, now);
+    expect(problems).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(catalog.products[0].assets.map((a) => a.platform)).toEqual(["linux"]);
+  });
+
+  test("a tag without a usable manifest for the product falls back to master", async () => {
+    const source = fakeSource({
+      repos: ["sweetspot-tools/x"],
+      manifests: {
+        "sweetspot-tools/x": manifest("x"),
+        "sweetspot-tools/x@v2.0.0": manifest("renamed"),
+      },
+      releases: {
+        "sweetspot-tools/x": {
+          tag: "v2.0.0",
+          body: "",
+          publishedAt: "2026-12-01T00:00:00Z",
+          assets: [{ name: "x-2.0.0-linux-vst3.zip", url: "https://x/x.zip", size: 1 }],
+        },
+      },
+    });
+    const { catalog, problems, warnings } = await buildCatalog(source, now);
+    expect(problems).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(catalog.products[0].assets.map((a) => a.name)).toEqual(["x-2.0.0-linux-vst3.zip"]);
   });
 
   test("a release tag that is not semver is reported and the version is null", async () => {

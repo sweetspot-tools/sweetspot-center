@@ -40,4 +40,8 @@ jobs:
 
 `CENTER_DISPATCH_TOKEN` is a token with access to `sweetspot-tools/sweetspot-center` (contents: write), stored as an org secret.
 
-The catalog is rebuilt hourly, on every dispatch and by hand (Actions → catalog → Run workflow). The build fails, and names the repo, when a `sweetspot.json` is invalid or a declared platform has no matching asset.
+The catalog is rebuilt hourly, on every dispatch and by hand (Actions → catalog → Run workflow). The build fails, and names the repo, when a `sweetspot.json` is invalid or a release tag is not a semantic version.
+
+For each release the catalog reads `sweetspot.json` at the release tag, so the assets a release must carry are the ones declared when it was tagged. Adding a platform to `sweetspot.json` on `master` takes effect with the next release. When it cannot read the manifest at the tag, it uses the one on `master`.
+
+A release may ship fewer platforms than its manifest declares. The build then logs a warning and lists the product with the platforms it has. In the app, users on a missing platform see "Not available on this system", or keep the version they have installed with "<version> not available on this system".

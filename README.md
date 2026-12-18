@@ -6,7 +6,7 @@ A desktop app that installs and updates the [Sweetspot Tools](https://github.com
 
 ## What it does
 
-- Lists the products with the installed version, the available version and a status: up to date, update available, not installed, coming soon.
+- Lists the products with the installed version, the available version and a status: up to date, update available, not installed, coming soon, not available on this system.
 - Installs and updates them: pick the formats (VST3, CLAP, standalone), see the folder each one goes to, and follow the download. Every file is checked against its SHA-256 before anything is copied.
 - Updates everything in one go ("Update all") and reports the outcome for each product.
 - Shows the release notes of every product and the Sweetspot Tools website.

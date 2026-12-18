@@ -3,12 +3,28 @@ import type { GithubSource, ReleaseInfo } from "./build";
 
 const API = "https://api.github.com";
 
-export function githubSource(org: string, token: string | undefined): GithubSource {
+const ATTEMPTS = 3;
+
+export function githubSource(org: string, token: string | undefined, opts: { retryDelayMs?: number } = {}): GithubSource {
   const headers: Record<string, string> = { Accept: "application/vnd.github+json", "User-Agent": "sweetspot-center-catalog" };
   if (token) headers.Authorization = `Bearer ${token}`;
+  const delay = opts.retryDelayMs ?? 2000;
+
+  /** fetch, retried on network errors, 429 and 5xx. Other answers come back as they are. */
+  async function get(url: string, init?: RequestInit): Promise<Response> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const res = await fetch(url, init);
+        if ((res.status < 500 && res.status !== 429) || attempt === ATTEMPTS) return res;
+      } catch (e) {
+        if (attempt === ATTEMPTS) throw e;
+      }
+      await new Promise((r) => setTimeout(r, delay * attempt));
+    }
+  }
 
   async function json<T>(url: string): Promise<T | null> {
-    const res = await fetch(url, { headers });
+    const res = await get(url, { headers });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
     return (await res.json()) as T;
@@ -28,8 +44,9 @@ export function githubSource(org: string, token: string | undefined): GithubSour
       }
       return repos.sort();
     },
-    async readManifest(repo) {
-      const res = await fetch(`https://raw.githubusercontent.com/${repo}/master/sweetspot.json`);
+    async readManifest(repo, tag) {
+      const ref = tag ? `refs/tags/${tag}` : "master";
+      const res = await get(`https://raw.githubusercontent.com/${repo}/${ref}/sweetspot.json`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     },
@@ -58,7 +75,7 @@ export function githubSource(org: string, token: string | undefined): GithubSour
       };
     },
     async sha256(url) {
-      const res = await fetch(url, { headers: { "User-Agent": "sweetspot-center-catalog" } });
+      const res = await get(url, { headers: { "User-Agent": "sweetspot-center-catalog" } });
       if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
       return createHash("sha256").update(Buffer.from(await res.arrayBuffer())).digest("hex");
     },
