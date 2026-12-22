@@ -256,6 +256,17 @@
 
 ---
 
+### Task 13: Aggiornamento da riga di comando
+
+**Files:** `src-tauri/src/cli.rs` (nuovo), `src-tauri/src/main.rs`, `src-tauri/src/commands.rs`, `README.md`
+
+- [x] **Step 1:** Test: `update_installed` aggiorna solo i prodotti installati con versione più nuova e solo nei loro formati; codice d'uscita 0/1 e righe del log; `identifier` uguale a `tauri.conf.json`; percorsi di manifest e cache uguali a quelli di Tauri.
+- [x] **Step 2:** `cli.rs` con `update_installed`, condiviso col comando `update_all` dell'app; `main.rs` esegue `--update-all` prima di avviare Tauri.
+- [x] **Step 3:** Verifica a mano su Linux senza display: catalogo scaricato in cache, The Stripper finto 0.1.0 aggiornato alla 0.2.0 in `~/.vst3`, manifest aggiornato, codice 0.
+- [ ] **Step 4:** Verifica su Windows e macOS.
+
+---
+
 ## Fuori dal piano (dal design, "lasciato a chi costruisce")
 
 Firma del codice per Windows e macOS, e l'adozione di `release.yml` nei repo dei prodotti (reel-tease per primo): lavoro nei rispettivi repo, a valle di Task 4.

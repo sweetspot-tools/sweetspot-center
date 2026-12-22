@@ -7,7 +7,7 @@ Un'app desktop che amministra tutti i prodotti sweetspot-tools: mostra cosa è s
 - Elenco prodotti con versione installata, versione disponibile e badge di stato (aggiornato / aggiornamento / non installato).
 - Download degli asset dalle GitHub Releases dei repo dei prodotti, con verifica SHA-256.
 - Assistente di installazione: scelta dei formati (VST3, CLAP, standalone), cartella di destinazione per piattaforma, avanzamento, esito.
-- "Aggiorna tutto".
+- "Aggiorna tutto", anche da riga di comando (`--update-all`) senza aprire la finestra, per cron o l'Utilità di pianificazione.
 - Sezione sito web (browser incorporato) e sezione novità/changelog.
 - Due viste dei prodotti: card con immagine (default) e lista, con interruttore.
 - Metadati aggiornati a ogni apertura senza rilasciare il center né toccarne il repo.
@@ -47,6 +47,7 @@ Un'app desktop che amministra tutti i prodotti sweetspot-tools: mostra cosa è s
 - Installazione: download, verifica SHA-256, copia nelle cartelle plugin della piattaforma, aggiornamento del manifest.
 - Sito web: webview/iframe della pagina del sito in una sezione dedicata. Novità dal changelog del catalogo.
 - Viste prodotti: card (default) e lista, scelta salvata nelle impostazioni.
+- `--update-all` (deciso il 2026-12-22): lo stesso eseguibile, senza finestra, aggiorna i prodotti installati nei formati già installati. Scarica sempre il catalogo più recente, così funziona ad app chiusa; senza rete usa la copia in cache. Usa lo stesso `installed.json` e la stessa cache dell'app, nelle cartelle che Tauri ricava da `identifier`. Niente output su console (su Windows l'eseguibile non ne ha): una riga per prodotto in `update-all.log` nella cartella dati e codice d'uscita 0 tutto bene, 1 almeno un errore, 2 non partito.
 
 ### Auto-aggiornamento del center
 - `tauri-plugin-updater`: controlla `latest.json` allegato all'ultima release di `sweetspot-center`, scarica, verifica la firma e riavvia.
