@@ -154,6 +154,18 @@ pub fn run_updates(ids: &[String], update: impl Fn(&str) -> Result<(), String>) 
         .collect()
 }
 
+/// Downloads the latest catalog published on GitHub Pages.
+pub fn fetch_catalog_text() -> Result<String, String> {
+    reqwest::blocking::Client::builder()
+        .user_agent("sweetspot-center")
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .and_then(|c| c.get(CATALOG_URL).send())
+        .and_then(|r| r.error_for_status())
+        .and_then(|r| r.text())
+        .map_err(|e| e.to_string())
+}
+
 pub mod tauri_commands {
     use super::*;
     use tauri::{AppHandle, Emitter, Manager};
@@ -174,19 +186,8 @@ pub mod tauri_commands {
         })
     }
 
-    fn fetch_catalog_text() -> Result<String, String> {
-        reqwest::blocking::Client::builder()
-            .user_agent("sweetspot-center")
-            .timeout(std::time::Duration::from_secs(15))
-            .build()
-            .and_then(|c| c.get(CATALOG_URL).send())
-            .and_then(|r| r.error_for_status())
-            .and_then(|r| r.text())
-            .map_err(|e| e.to_string())
-    }
-
     fn load(env: &Env) -> Result<(Catalog, CatalogSource), String> {
-        crate::catalog::load_catalog(fetch_catalog_text, &env.cache_path).map_err(|e| e.to_string())
+        crate::catalog::load_catalog(super::fetch_catalog_text, &env.cache_path).map_err(|e| e.to_string())
     }
 
     fn do_install(app: &AppHandle, env: &Env, catalog: &Catalog, id: &str, formats: &[Format]) -> Result<(), String> {
@@ -238,26 +239,23 @@ pub mod tauri_commands {
         tauri::async_runtime::spawn_blocking(move || {
             let env = env(&app)?;
             let (catalog, _) = load(&env)?;
-            let platform = crate::paths::current_platform();
-            let manifest = InstalledManifest::read(&env.manifest_path);
-            let pending: Vec<(String, Vec<Format>)> = build_views(&catalog, &manifest, platform)
-                .into_iter()
-                .filter(|v| v.status == ProductStatus::UpdateAvailable)
-                .filter_map(|v| manifest.get(&v.id).map(|i| (v.id, i.formats.clone())))
-                .collect();
-            let ids: Vec<String> = pending.iter().map(|(id, _)| id.clone()).collect();
             Ok(app.state::<InstallLock>().run(|| {
-                run_updates(&ids, |id| {
-                    let formats = pending.iter().find(|(p, _)| p == id).map(|(_, f)| f.clone()).unwrap_or_default();
-                    do_install(&app, &env, &catalog, id, &formats)
-                })
+                crate::cli::update_installed(
+                    &catalog,
+                    crate::paths::current_platform(),
+                    &env.home,
+                    &crate::installer::HttpDownloader,
+                    &env.manifest_path,
+                    &|id, done, total| {
+                        let _ = app.emit("install-progress", Progress { id, done, total });
+                    },
+                )
             }))
         })
         .await
         .map_err(|e| e.to_string())?
     }
 }
-
 
 #[cfg(test)]
 mod tests {

@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod cli;
 pub mod commands;
 pub mod installed;
 pub mod installer;

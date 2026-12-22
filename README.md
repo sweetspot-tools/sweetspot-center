@@ -30,6 +30,24 @@ There is no server. A workflow in this repository builds a catalog every hour, w
 
 The app downloads that one file when it opens, keeps a copy for when you are offline, and compares it with what it installed. Adding a product needs no change here.
 
+## Updating from the command line
+
+`sweetspot-center --update-all` updates every installed product, in the formats already installed, without opening the window. It downloads the latest catalog first, so it works with the app closed; offline it uses the copy kept by the app. It writes one line per product to `update-all.log` in the app's data folder and exits with 0 when every update succeeded, 1 when one failed, 2 when it could not run at all.
+
+Every night at 3:17 with cron (Linux, macOS):
+
+```
+17 3 * * * /path/to/sweetspot-center --update-all
+```
+
+On Windows, with the Task Scheduler:
+
+```
+schtasks /create /sc daily /st 03:17 /tn "Sweetspot update" /tr "\"C:\path\to\sweetspot-center.exe\" --update-all"
+```
+
+The data folder is `~/.local/share/it.sweetspot.center` on Linux, `~/Library/Application Support/it.sweetspot.center` on macOS and `%APPDATA%\it.sweetspot.center` on Windows.
+
 ## Adding a product
 
 See [docs/product-guide.md](docs/product-guide.md): the topic, the `sweetspot.json`, the names of the release assets, and the reusable release workflow.
